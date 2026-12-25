@@ -1,0 +1,55 @@
+So far we have seen gpt architecture which was basically just decoder stacks, so 
+is Qwen3. First rough sketch of the gpt2-medium architecture:
+
+GPT2-MEDIUM:
+- token embeddings
+- add leanred positions 
+- Block 24 times:
+    - layerNorm
+    -multi-head attention
+    -layerNorm
+    feed-forward, gelu
+- final layerNorm
+- score for every token
+
+Qwen3:
+- token embedding 
+- Block 28  times:
+    - RMSNorm
+    - Grouped attention + RoPE
+    - RMSNorm 
+    - feedforward, SwiGLU
+- Final RMSNorm
+- Score for every token
+
+Differences:
+- POSITION LEARNIGN
+- Qwen3 has no learned positions added on with the token embeddings. With gpt2 a 
+learned position vector was added to token embeddings, which would leave position 
+1025 without anything
+- With Qwen3, there is no positon step. Instead, in the attention, the queries 
+and keys are rotated by an angle that depends on their position.
+    - then the match between two tokens depends on how far apart they are, 
+    which suits longer text.
+
+- ATTENTION:
+- In gpt2, each head has its own queries, keys and values
+- In Qwen3, 16 heads make queries, but there are only 8 sets of keys and 
+values, so each pair of heads share one.
+- This allows to halve the memory whilst generating. Qwen3 also applies RMSNorm 
+to queries and keys to keep training stable 
+
+- FEEDFORWARD:
+- In gpt2, one path with a fixed curve
+- In Qwen3, two paths, where one learns how much of the other gets through. 
+- this allows better results for smaller size
+
+- A 2014 number vector goes in. Gate fc1, followed by SiLU, this gate learns what 
+information to produce, then the gate fc2 learns how much of it to let through.
+- Then multiply brings them together.Looks like this:
+fc3(silu(fc2(x))*fc2(x))
+
+
+
+- NORMALIZATION:
+- skips subtracting the mean, so less to compute. 
