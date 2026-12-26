@@ -214,14 +214,19 @@ def format_chat(question, think=False):
     text+="<think>\n\n</think>\n\n"
   return text
 
-def ask(model, tokenizer, question, max_new_tokens=100, think=False):
+def format_messages(messages):
+  text=""
+  for m in messages:
+    text+=f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n"
+  return text+"<|im_start|>assistant\n<think>\n\n</think>\n\n"
+
+def generate(model,tokenizer, prompt, max_new_tokens=300):
   device=next(model.parameters()).device
-  ids=torch.tensor([tokenizer.encode(format_chat(question, think)).ids]).to(device)
+  ids=torch.tensor([tokenizer.encode(prompt).ids]).to(device)
 
   answer=[]
   with torch.no_grad():
     logits, cache=model(ids)
-
     for _ in range(max_new_tokens):
       next_id=logits[:,-1].argmax(dim=-1, keepdim=True)
 
@@ -231,12 +236,15 @@ def ask(model, tokenizer, question, max_new_tokens=100, think=False):
       answer.append(next_id.item())
       print(tokenizer.decode([next_id.item()]), end="", flush=True)
       logits, cache=model(next_id, cache)
-  print()
+    print()
 
-  return tokenizer.decode(answer)
+    return tokenizer.decode(answer)
+
+def ask(model, tokenizer, question, max_new_tokens=300, think=False):
+  return generate(model, tokenizer, format_chat(question, think), max_new_tokens)
 
 if __name__=="__main__":
   qwen, tokenizer=load_qwen()
   print("Running on: ", next(qwen.parameters()).device)
-  ask(qwen, tokenizer, "What is the capital  of France?")
-
+  ask(qwen, tokenizer, "What is the capital of France")
+    
