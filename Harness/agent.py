@@ -14,9 +14,10 @@ def  chat_loop(model, tokenizer):
 
         print("Qwen3: ", end="")
 
-        answer=generate(model, tokenizer, format_messages(messages))
+        answer=generate(model, tokenizer, format_messages(messages, think=True), max_new_tokens=1000)
 
-        messages.append({"role": "assistant", "content": answer})
+        reply=answer.split("<|think>")[-1].strip()
+        messages.append({"role": "assistant", "content": reply})
         print("-"*40)
 
 if __name__=="__main__":

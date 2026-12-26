@@ -214,27 +214,44 @@ def format_chat(question, think=False):
     text+="<think>\n\n</think>\n\n"
   return text
 
-def format_messages(messages):
+def format_messages(messages, think=False):
   text=""
   for m in messages:
     text+=f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n"
-  return text+"<|im_start|>assistant\n<think>\n\n</think>\n\n"
-
-def generate(model,tokenizer, prompt, max_new_tokens=300):
+  text+="<|im_start|>assistant\n"
+  if not think:
+    text+="<think>\n\n</think>\n\n"
+  return text
+def generate(model,tokenizer, prompt, max_new_tokens=300, temperature=0.7, top_k=20):
   device=next(model.parameters()).device
   ids=torch.tensor([tokenizer.encode(prompt).ids]).to(device)
 
   answer=[]
+  printed=""
   with torch.no_grad():
     logits, cache=model(ids)
     for _ in range(max_new_tokens):
-      next_id=logits[:,-1].argmax(dim=-1, keepdim=True)
+      scores=logits[:,-1]
+
+      if temperature>0:
+        top_values, _=torch.topk(scores, top_k)
+        scores=scores.masked_fill(scores<top_values[:,[-1]], float("-inf"))
+        probs=torch.softmax(scores/temperature, dim=1)
+        next_id=torch.multinomial(probs, num_samples=1)
+      else:
+        next_id=scores.argmax(dim=-1, keepdim=True)
 
       if next_id.item()==END_TOKEN:
         break
       
       answer.append(next_id.item())
-      print(tokenizer.decode([next_id.item()]), end="", flush=True)
+
+      
+      text=tokenizer.decode(answer)
+      if not text.endswith("\ufffd"):
+        print(text[len(printed):], end="", flush=True)
+        printed=text
+
       logits, cache=model(next_id, cache)
     print()
 
