@@ -4,7 +4,7 @@ from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from tokenizers import Tokenizer
 
-REPO="Qwen/Qwen3-0.6B"
+
 END_TOKEN=151645
 
 QWEN3_CONFIG={
@@ -17,6 +17,14 @@ QWEN3_CONFIG={
     "head_dim": 128,          # size of each head
     "n_kv_groups": 8,         # shared key/value sets
     "rope_base": 1000000.0
+}
+QWEN3_17B_CONFIG={**QWEN3_CONFIG, "emb_dim": 2048, "hidden_dim": 6144}
+
+MODELS={
+  "0.6B": ("Qwen/Qwen3-0.6B", ["model.safetensors"], QWEN3_CONFIG),
+  "1.7B": ("Qwen/Qwen3-1.7B",
+           ["model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"],
+           QWEN3_17B_CONFIG)
 }
 #----- The parts -------
 class RMSNorm(nn.Module):
@@ -65,7 +73,7 @@ def apply_rope(x,cos,sin,start=0):
 
   swapped=torch.cat([-b,a], dim=-1)
 
-  return x*cos +swapped*sin
+  return (x*cos +swapped*sin).to(x.dtype)
 
 class GroupedQueryAttention(nn.Module):
   def __init__(self,cfg):
@@ -192,19 +200,29 @@ def load_qwen3_weights(model, theirs):
 
   return model.load_state_dict({mine: theirs[qwen] for mine, qwen in names.items()})
 
-def load_qwen(device=None):
+def load_qwen(size="1.7B", device=None):
   """Build the model, load Qwen's weights, and return the model and its tokenizer"""
+  repo, files, cfg=MODELS[size]
   if device is None:
     device="cuda" if torch.cuda.is_available() else "cpu"
-  weights=load_file(hf_hub_download(REPO, "model.safetensors"))
-  tokenizer=Tokenizer.from_file(hf_hub_download(REPO, "tokenizer.json")).compile()
 
-  model=Qwen3Model(QWEN3_CONFIG)
+  weights={}
+  for file in files:
+    weights.update(load_file(hf_hub_download(repo, file)))
+  tokenizer=Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json")).compile()
+
+  torch.set_default_dtype(torch.bfloat16)
+  with torch.device(device):
+    model=Qwen3Model(cfg)
+  torch.set_default_dtype(torch.float32)
+
   load_qwen3_weights(model, weights)
   model=model.to(device)
   model.eval()
 
   return model, tokenizer
+
+
 
 #------ Chatting--------
 
