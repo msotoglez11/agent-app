@@ -23,6 +23,20 @@ def calculator(expression):
     raise ValueError("only numbers and + - * / ( ) are allowed.")
   return str(work_out(ast.parse(expression, mode="eval").body))
 
+FUNCTIONS={"calculator": calculator}
+
+def find_tool_calls(answer):
+  reply=answer.split("</think>")[-1]
+  return re.findall(r"<tool_call>\s*(.*?)\s*</tool_call>", reply, re.DOTALL)
+
+def run_tool(request):
+  try:
+    call=json.loads(request)
+    function=FUNCTIONS[call["name"]]
+    return function(**call["arguments"])
+  except Exception as error:
+    return f"Error: {type(error).__name__}: {error}"
+
 
 
 TOOLS=[{
@@ -54,3 +68,7 @@ def format_tools(tools):
     "</tool_call>"
   )
   
+if __name__=="__main__":
+  print(run_tool('{"name": "calculator", "arguments": {"expression": "4897*293"}}'))
+  print(run_tool('{"name": "calculator", "arguments": {"expression": "17*36-45"}}'))
+  print(run_tool('{"name": "calculator", "arguments": {"expression": "__import__(\'os\').listdir()"}}'))
