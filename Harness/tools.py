@@ -1,4 +1,29 @@
+import ast 
 import json
+import operator
+import re
+
+
+OPERATIONS={
+  ast.Add:operator.add,
+  ast.Sub: operator.sub, 
+  ast.Mult: operator.mul, 
+  ast.Div: operator.truediv
+
+}
+
+def calculator(expression):
+  def work_out(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+      return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in OPERATIONS:
+      return OPERATIONS[type(node.op)](work_out(node.left), work_out(node.right))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+      return -work_out(node.operand)
+    raise ValueError("only numbers and + - * / ( ) are allowed.")
+  return str(work_out(ast.parse(expression, mode="eval").body))
+
+
 
 TOOLS=[{
   "type": "function",
