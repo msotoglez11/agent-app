@@ -2,6 +2,7 @@ import ast
 import json
 import operator
 import re
+import subprocess
 
 from pathlib import Path
 
@@ -43,7 +44,34 @@ def read_file(path):
     text=text[:MAX_CHARS]+"\n[The rest was cut because it was too long.]"
   return text
 
-FUNCTIONS={"calculator": calculator, "read_file":read_file}
+
+
+BLOCKED=["sudo", "rm -rf", "shutdown", "mkfs", "/mnt/c"]
+
+def bash(command):
+  for word in BLOCKED:
+    if word in command:
+      raise ValueError(f"'{word}' is not allowed.")
+  
+  done=subprocess.run(["bash", "-c", command], cwd=PROJECT, capture_output=True,
+                      text=True, timeout=60, stdin=subprocess.DEVNULL)
+  output=(done.stdout+done.stderr).strip()
+  return output[:MAX_CHARS] or "(no output)"
+
+
+
+
+
+FUNCTIONS={"calculator": calculator, "read_file":read_file, "bash": bash,}
+NEEDS_APPROVAL={"bash"}
+
+def approved(call):
+  if call["name"] not in NEEDS_APPROVAL:
+    return True
+  print("\nQwen wants to use: ", call["name"])
+  for name,value in call["arguments"].items():
+    print(f"  {name}: {value}")
+  return input("Allow this? (y/n) ").strip().lower()=="y"
 
 
 def find_tool_calls(answer):
@@ -54,6 +82,8 @@ def run_tool(request):
   try:
     call=json.loads(request)
     function=FUNCTIONS[call["name"]]
+    if not approved(call):
+      return "Denied: the user said no. Do not try this again."
     return function(**call["arguments"])
   except Exception as error:
     return f"Error: {type(error).__name__}: {error}"
@@ -84,6 +114,19 @@ TOOLS=[{
         "path": {"type": "string", "description": "For example: Harness/agent.py"}
       },
       "required": ["path"]
+    }
+  }
+},{
+  "type": "function",
+  "function": {
+    "name": "bash",
+    "description": "Run a bash command in the project folder, for example to list, search or write files.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string", "description": "For example: ls Harness"}
+      },
+      "required": ["command"]
     }
   }
 }]
