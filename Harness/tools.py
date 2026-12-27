@@ -120,7 +120,7 @@ TOOLS=[{
   "type": "function",
   "function": {
     "name": "bash",
-    "description": "Run a bash command in the project folder, for example to list, search or write files.",
+    "description": "Run a bash command in the project folder. You CAN create and write files with this tool, using: echo \"text\" > file.txt",
     "parameters": {
       "type": "object",
       "properties": {
