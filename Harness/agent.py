@@ -17,7 +17,7 @@ def agent_loop(model, tokenizer, messages, max_steps=5):
 
         for request in tool_calls:
             result=run_tool(request)
-            print(f"[tool] {request} -> {result}")
+            print(f"[tool] {request} -> {result[:200]}")
             results+=f"<tool_response>\n{result}\n</tool_response>\n"
         messages.append({"role":"user", "content":results.strip()})
     print("Stopped. too many steps")

@@ -101,6 +101,3 @@ def format_tools(tools):
     '{"name": <function-name>, "arguments": <args-json-object>}\n'
     "</tool_call>"
   )
-  
-print(run_tool('{"name": "read_file", "arguments": {"path": "Harness/agent.py"}}')[:100])
-print(run_tool('{"name": "read_file", "arguments": {"path": "../../../etc/passwd"}}'))
