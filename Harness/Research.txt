@@ -84,3 +84,41 @@ Okay, the user is asking, "What was the first thing I told you?" Let me think. E
 </think>
 
 The first thing you told me was your name, Miguel. 😊
+
+Try 3:
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Ask something, or 'quit' to stop.
+You: What is 4897*293?
+Qwen3: <think>
+Okay, the user is asking for the product of 4897 and 293. Let me see. I need to use the calculator function provided. The function requires an expression as a parameter. The expression here would be "4897 * 293". I should make sure the syntax is correct. Multiplication is indicated by a asterisk, so that's right. I'll call the calculator with this expression. No other tools are needed here since it's a straightforward multiplication. Just need to format the tool call correctly in JSON within the XML tags.
+</think>
+
+<tool_call>
+{"name": "calculator", "arguments": {"expression": "4897 * 293"}}
+</tool_call>
+[tool] {"name": "calculator", "arguments": {"expression": "4897 * 293"}} -> 1434821
+Qwen3: <think>
+Okay, the user asked for the multiplication of 4897 by 293. I used the calculator tool to compute that. The result came back as 1,434,821. Now I need to present this answer clearly. Let me check if there's any need for further explanation, but since the user just wanted the result, stating the number directly should be sufficient. I'll make sure the number is formatted correctly with commas for readability.
+</think>
+
+The result of 4897 multiplied by 293 is **1,434,821**.
+----------------------------------------
+You: I bought 17 boxes of 36 eggs each, 45 broke. How many are left?
+Qwen3: <think>
+Okay, let's see. The user wants to know how many eggs are left after some broke. So, first, I need to calculate the total number of eggs bought. They bought 17 boxes, each with 36 eggs. So that's 17 multiplied by 36. Let me do that math. 17 times 36... 10*36 is 360, 7*36 is 252, so 360+252 is 612. So total eggs are 612.
+
+Then, 45 broke. So subtract 45 from 612. Let me do 612 minus 45. 612 minus 40 is 572, then minus 5 more is 567. So the answer should be 567 eggs left. I need to make sure the calculation is correct. Let me check again: 17*36=612, 612-45=567. Yep, that's right.
+</think>
+
+The total number of eggs initially was $17 \times 36 = 612$ eggs. After 45 broke, the remaining eggs are $612 - 45 = 567$. 
+
+**Answer:** 567 eggs are left.
+----------------------------------------
+You: What is the capital of France?
+Qwen3: <think>
+Okay, the user is asking for the capital of France. Let me think. The capital of France is Paris. I should confirm that. But wait, do I need to use any tools here? The available tools are the calculator, which is for math expressions. The user's question is about a geographical fact, not a math problem. So I don't need to call any function here. Just provide the answer directly.
+</think>
+
+The capital of France is **Paris**.
+----------------------------------------
+You: quit
