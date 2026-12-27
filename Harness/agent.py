@@ -23,7 +23,7 @@ def agent_loop(model, tokenizer, messages, max_steps=5):
     print("Stopped. too many steps")
 
 def  chat_loop(model, tokenizer):
-    system="You are a helpful assistant. Reply in the same language the user writes in."
+    system="You are a helpful assistant. Reply in the same language the user writes in. Always use the calculator for math, never work it out yourself."
     messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
 
     print("Ask something, or 'quit' to stop.")
