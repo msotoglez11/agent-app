@@ -1,29 +1,47 @@
-from qwen3.model import load_qwen, generate, format_messages
+from qwen3.model import load_qwen, generate, format_messages, TOOL_CALL_TOKEN
 
-from Harness.tools import TOOLS, format_tools, find_tool_calls, run_tool
+from Harness.tools import TOOLS, format_tools, find_tool_calls, run_tool, clean
 
 def agent_loop(model, tokenizer, messages, max_steps=5):
+    first=len(messages)
+    last_request=None
+    stuck=False
     for step in range(max_steps):
         print("Qwen3: ", end="")
-        answer=generate(model, tokenizer, format_messages(messages, think=True), max_new_tokens=1000)
-        reply=answer.split("</think>")[-1].strip()
-        messages.append({"role": "assistant", "content":reply})
+        answer=generate(model, tokenizer, format_messages(messages, think=True), max_new_tokens=3000, blocked=TOOL_CALL_TOKEN if stuck else None)
+        messages.append({"role": "assistant", "content": answer.strip()})
 
         tool_calls=find_tool_calls(answer)
         if not tool_calls:
-            return 
+            break
         
         results=""
 
         for request in tool_calls:
-            result=run_tool(request)
+            if request==last_request:
+                result="You just ran this call. The result is above. Use it to answer the user now."
+                stuck=True
+            else:
+                result=run_tool(request)
+                stuck=False
+            last_request=request
             print(f"[tool] {request} -> {result[:200]}")
-            results+=f"<tool_response>\n{result}\n</tool_response>\n"
+            results+=f"<tool_response>\n{clean(result)}\n</tool_response>\n"
+        
         messages.append({"role":"user", "content":results.strip()})
-    print("Stopped. too many steps")
+
+    else: 
+        print("Stopped: too many steps.")
+        
+    for m in messages[first:]:
+        if m["role"]=="assistant":
+            m["content"]=m["content"].split("</think>")[-1].strip()
 
 def  chat_loop(model, tokenizer):
-    system="You are a helpful assistant. Reply in the same language the user writes in. Always use the calculator for math, never work it out yourself."
+    system=("You are a helpful assistant. Reply in the same language the user writes in. "
+        "Always use the calculator for math, never work it out yourself. "
+        "Tools are only for math, files and commands. You can summarize, explain and write text yourself, without a tool. "
+        "Once you have read a file, answer the user directly.")
     messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
 
     print("Ask something, or 'quit' to stop.")

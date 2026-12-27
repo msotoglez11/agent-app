@@ -3,6 +3,7 @@ import json
 import operator
 import re
 import subprocess
+from datetime import datetime
 
 from pathlib import Path
 
@@ -44,6 +45,18 @@ def read_file(path):
     text=text[:MAX_CHARS]+"\n[The rest was cut because it was too long.]"
   return text
 
+def write_file(path, content):
+  file=(PROJECT/path).resolve()
+  if not file.is_relative_to(PROJECT):
+    raise ValueError("only files inside the project are allowed.")
+  if file.name.startswith(".env") or ".git" in file.parts or ".venv" in file.parts:
+    raise ValueError("this is protected.")
+  if "\n" not in content:
+    content=content.replace("\\n", "\n")
+
+  file.parent.mkdir(parents=True, exist_ok=True)
+  file.write_text(content)
+  return f"Saved {len(content)} characters to {path}"
 
 
 BLOCKED=["sudo", "rm -rf", "shutdown", "mkfs", "/mnt/c"]
@@ -62,8 +75,8 @@ def bash(command):
 
 
 
-FUNCTIONS={"calculator": calculator, "read_file":read_file, "bash": bash,}
-NEEDS_APPROVAL={"bash"}
+FUNCTIONS={"calculator": calculator, "read_file":read_file,"write_file":write_file, "bash": bash,}
+NEEDS_APPROVAL={"bash", "write_file"}
 
 def approved(call):
   if call["name"] not in NEEDS_APPROVAL:
@@ -78,15 +91,45 @@ def find_tool_calls(answer):
   reply=answer.split("</think>")[-1]
   return re.findall(r"<tool_call>\s*(.*?)\s*</tool_call>", reply, re.DOTALL)
 
+def check_approval(call):
+  if not approved(call):
+    return "Denied: the user said no. Do not try this again."
+
+def write_log(request, result):
+  entry={"time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "request":request, "result":result[:500]}
+  with open(PROJECT/"agent_log.jsonl", "a") as f:
+    f.write(json.dumps(entry)+"\n")
+
+BEFORE_TOOL=[check_approval]
+AFTER_TOOL=[write_log]
+
+def use_tool(call):
+  function=FUNCTIONS[call["name"]]
+  for hook in BEFORE_TOOL:
+    problem=hook(call)
+    if problem:
+      return problem
+  return function(**call["arguments"])
+
+TAGS=["<|im_start|>", "<|im_end|>", "<|endoftext|>", "<think>", "</think>",
+      "<tool_call>", "</tool_call>", "<tool_response>", "</tool_response>"]
+
+def clean(text):
+  for tag in TAGS:
+    text=text.replace(tag, "< "+tag[1:])
+  return text
+
 def run_tool(request):
   try:
-    call=json.loads(request)
-    function=FUNCTIONS[call["name"]]
-    if not approved(call):
-      return "Denied: the user said no. Do not try this again."
-    return function(**call["arguments"])
+    result=use_tool(json.loads(request, strict=False))
+  except json.JSONDecodeError:
+    result='Error: write the tool call as JSON, like {"name": "read_file", "arguments": {"path": "notes.txt"}}'
   except Exception as error:
-    return f"Error: {type(error).__name__}: {error}"
+    result=f"Error: {type(error).__name__}: {error}"
+  
+  for hook in AFTER_TOOL:
+    hook(request, result)
+  return result
 
 
 
@@ -120,7 +163,7 @@ TOOLS=[{
   "type": "function",
   "function": {
     "name": "bash",
-    "description": "Run a bash command in the project folder. You CAN create and write files with this tool, using: echo \"text\" > file.txt",
+    "description": "Run a bash command in the project folder. For example to list and search files.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -129,6 +172,21 @@ TOOLS=[{
       "required": ["command"]
     }
   }
+},{
+  "type": "function",
+  "function": {
+    "name": "write_file",
+    "description": "Create or save a text file in the project. Use this whenever the user asks to write or save a file. It replaces the file if it exists.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "For example: notes/ideas.txt"},
+        "content": {"type": "string", "description": "The full text to save"}
+      },
+      "required": ["path", "content"]
+    }
+  }
+
 }]
 
 def format_tools(tools):

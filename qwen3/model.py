@@ -6,6 +6,7 @@ from tokenizers import Tokenizer
 
 
 END_TOKEN=151645
+TOOL_CALL_TOKEN=151657
 
 QWEN3_CONFIG={
   "vocab_size": 151936,
@@ -240,7 +241,7 @@ def format_messages(messages, think=False):
   if not think:
     text+="<think>\n\n</think>\n\n"
   return text
-def generate(model,tokenizer, prompt, max_new_tokens=300, temperature=0.7, top_k=20):
+def generate(model,tokenizer, prompt, max_new_tokens=300, temperature=0.7, top_k=20, blocked=None):
   device=next(model.parameters()).device
   ids=torch.tensor([tokenizer.encode(prompt).ids]).to(device)
 
@@ -250,6 +251,9 @@ def generate(model,tokenizer, prompt, max_new_tokens=300, temperature=0.7, top_k
     logits, cache=model(ids)
     for _ in range(max_new_tokens):
       scores=logits[:,-1]
+
+      if blocked is not None:
+        scores[:, blocked]= float("-inf")
 
       if temperature>0:
         top_values, _=torch.topk(scores, top_k)

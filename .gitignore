@@ -26,3 +26,6 @@ trace.jsonl
 *.pt
 *.pdf
 __pycache__/
+agent_log.json1
+
+agent_log.jsonl
