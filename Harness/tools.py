@@ -3,6 +3,12 @@ import json
 import operator
 import re
 
+from pathlib import Path
+
+PROJECT=Path(__file__).resolve().parent.parent # my-ai-agent folder
+MAX_CHARS=8000
+
+
 
 OPERATIONS={
   ast.Add:operator.add,
@@ -23,7 +29,22 @@ def calculator(expression):
     raise ValueError("only numbers and + - * / ( ) are allowed.")
   return str(work_out(ast.parse(expression, mode="eval").body))
 
-FUNCTIONS={"calculator": calculator}
+def read_file(path):
+  file=(PROJECT/path).resolve()
+  if not file.is_relative_to(PROJECT):
+    raise ValueError("only files inside the project are allowed.")
+  if file.name.startswith(".env"):
+    raise ValueError("this file is private")
+  if file.stat().st_size>1_000_000:
+    raise ValueError("this file is too big to read.")
+  
+  text=file.read_text()
+  if len(text)>MAX_CHARS:
+    text=text[:MAX_CHARS]+"\n[The rest was cut because it was too long.]"
+  return text
+
+FUNCTIONS={"calculator": calculator, "read_file":read_file}
+
 
 def find_tool_calls(answer):
   reply=answer.split("</think>")[-1]
@@ -52,6 +73,19 @@ TOOLS=[{
       "required": ["expression"]
     }
   }
+}, {
+  "type": "function",
+  "function": {
+    "name": "read_file",
+    "description": "Read a text file from the project. Use it when the user asks about a file.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "For example: Harness/agent.py"}
+      },
+      "required": ["path"]
+    }
+  }
 }]
 
 def format_tools(tools):
@@ -68,7 +102,5 @@ def format_tools(tools):
     "</tool_call>"
   )
   
-if __name__=="__main__":
-  print(run_tool('{"name": "calculator", "arguments": {"expression": "4897*293"}}'))
-  print(run_tool('{"name": "calculator", "arguments": {"expression": "17*36-45"}}'))
-  print(run_tool('{"name": "calculator", "arguments": {"expression": "__import__(\'os\').listdir()"}}'))
+print(run_tool('{"name": "read_file", "arguments": {"path": "Harness/agent.py"}}')[:100])
+print(run_tool('{"name": "read_file", "arguments": {"path": "../../../etc/passwd"}}'))
