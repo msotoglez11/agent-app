@@ -1,7 +1,10 @@
 from qwen3.model import load_qwen, generate, format_messages
 
+from Harness.tools import TOOLS, format_tools
+
 def  chat_loop(model, tokenizer):
-    messages=[{"role":"system", "content":"You are a helpful assistant."}]
+    system="You are a helpful assistant. Reply in the same language the user writes in."
+    messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
 
     print("Ask something, or 'quit' to stop.")
 

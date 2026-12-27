@@ -21,3 +21,66 @@ Permissions: sandbox isolation, approval workflows, trust boundaries
 
 Learn-claude-code teaches you how to build the harness and everything around it
 
+
+
+Qwen1.7B First try 
+Ask something, or 'quit' to stop.
+You: My name is Miguel.
+Qwen3: <think>
+Okay, the user's name is Miguel. I should respond in Spanish, as they might be from a Spanish-speaking country. Let me make sure to use their name correctly. I'll start by greeting them and asking how they're doing. Then, I'll mention that I'm here to help and offer assistance with any questions they might have. Keep the tone friendly and approachable. Let me check if there are any specific areas they might need help with, like language, education, or general advice. I should also remind them that they can ask for help in their native language if they prefer. Alright, that should cover the basics.
+</think>
+
+Hola Miguel! ¿Cómo estás hoy? Estoy aquí para ayudarte con cualquier cosa que necesites. ¿Qué te gustaría que hagamos hoy?
+----------------------------------------
+You: What is my name?
+Qwen3: <think>
+Okay, the user asked, "What is my name?" after earlier responding in Spanish. Let me think about how to approach this.
+
+First, the user's name is Miguel, as mentioned earlier. But the question is asking for their name. Since the user is Miguel, the answer is straightforward. However, I need to make sure I'm not misunderstanding the question. Could they be asking about their own name, or maybe a different person? But the context is clear: the user is Miguel, and they're asking about their own name.
+
+I should confirm that the user is Miguel and respond in Spanish, as the previous interaction was in Spanish. The user might be testing if I know their name or if I'm confused. I need to be clear and friendly. Also, maybe they want to verify their name again. So, the response should be simple: "Your name is Miguel." and offer further help. Keep it concise and helpful.
+</think>
+
+Tu nombre es Miguel. ¿ienes alguna pregunta más?
+----------------------------------------
+You: What was the first thing I told you?
+Qwen3: <think>
+Okay, the user is asking, "What was the first thing I told you?" Let me think about the conversation history.
+
+Earlier, the user introduced themselves as Miguel, and I responded in Spanish. Then they asked, "What is my name?" and I confirmed it's Miguel. Now they're asking about the first thing they told me.
+
+Wait, the user might be referring to the first message they sent. Let me check the conversation again.
+
+The first message was the user saying "My name is Miguel." Then I responded with "Hola Miguel! ¿Cómo estás hoy? Estoy aquí para ayudarte con cualquier cosa que necesites. ¿Qué te gustaría que hagamos hoy?" Then the user asked "What is my name?" and I answered that.
+
+So the user's first thing they told me was "My name is Miguel." Now they're asking what that was. But in the conversation, the user's first message was "My name is Miguel." So the answer is straightforward.
+
+But maybe the user is confused and wants to confirm. I should respond in Spanish, as the previous interactions were in Spanish, and mention that the first thing they told me was their name. Also, offer further assistance. Keep it friendly and clear.
+</think>
+
+La primera cosa que te dije fue que tu nombre es Miguel. ¿Tienes alguna pregunta más?
+
+
+FIX: Add system message-> "Reply in same langauge the user writes in. Note: (I also added tools.py which allows the llm to see that it has the ability to use tools, but 
+cannot use them yet)
+Try 2:
+You: My name is MIguel
+Qwen3: <think>
+Okay, the user said their name is Miguel. I need to respond appropriately. Since there's no calculation or function needed here, I should just greet them back and offer help. Let me make sure the response is friendly and invites them to ask for anything they need. No tool calls are necessary here.
+</think>
+
+Hello, Miguel! How can I assist you today? 😊
+----------------------------------------
+You: What is my name?
+Qwen3: <think>
+Okay, the user is asking, "What is my name?" But earlier they said their name is Miguel. Now they're asking again. Wait, maybe they want to confirm or there's a mistake. Since I already know their name from the previous message, I should just reaffirm it. No need for a tool call here. Just a simple response confirming their name.
+</think>
+
+Your name is Miguel. 😊
+----------------------------------------
+You: What was the first thing I told you?
+Qwen3: <think>
+Okay, the user is asking, "What was the first thing I told you?" Let me think. Earlier, they mentioned their name is Miguel. Then I responded with a greeting and offered help. Now they're asking about the first thing they told me. Wait, maybe they want to recall the initial conversation. Since the first interaction was introducing myself and offering help, the first thing they told me was their name. But maybe they're wondering if I remember. I should clarify that the first thing they told me was their name, Miguel. No need for a tool call here. Just a straightforward answer.
+</think>
+
+The first thing you told me was your name, Miguel. 😊
