@@ -1,0 +1,9 @@
+Quantization
+- Problem: I want to use Qwen4B, but in order to use it I need to compress a bigger model so it fits my GPU. Then eventually use it with the 
+harness already made
+
+SOLUTION
+- Each weight takes 16 bits, we want each weight to take 8 bits. 8 bits can only hold whole numbers from 127 to -127. 
+- So we stretch the decimal weights until they fill the range, round them, and remember how much you stretched. That 
+one number is called the scale.
+
