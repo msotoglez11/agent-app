@@ -22,6 +22,8 @@ QWEN3_CONFIG={
 }
 QWEN3_17B_CONFIG={**QWEN3_CONFIG, "emb_dim": 2048, "hidden_dim": 6144}
 
+QWEN3_4B_CONFIG={**QWEN3_CONFIG, "emb_dim": 2560, "hidden_dim":9728, "n_layers":36, "n_heads": 32, "rope_base":5000000.0, "quant":True}
+
 MODELS={
   "0.6B": ("Qwen/Qwen3-0.6B", ["model.safetensors"], QWEN3_CONFIG),
   "1.7B": ("Qwen/Qwen3-1.7B",
@@ -29,7 +31,11 @@ MODELS={
            QWEN3_17B_CONFIG),
   "1.7B-8bit":("Qwen/Qwen3-1.7B",
             ["model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"],
-            {**QWEN3_17B_CONFIG, "quant": True})
+            {**QWEN3_17B_CONFIG, "quant": True}), 
+  "4B-8bit": ("Qwen/Qwen3-4B-Instruct-2507",
+            ["model-00001-of-00003.safetensors", "model-00002-of-00003.safetensors",
+            "model-00003-of-00003.safetensors"],
+            QWEN3_4B_CONFIG)
 }
 #----- The parts -------
 
@@ -186,7 +192,7 @@ class Qwen3Model(nn.Module):
       x, updated=block(x, self.cos, self.sin, block_cache)
       new_cache.append(updated)
     x=self.final_norm(x)
-    return self.out_head(x), new_cache
+    return self.out_head(x[:, -1:]), new_cache
 
 #-----Load the weights-----
 

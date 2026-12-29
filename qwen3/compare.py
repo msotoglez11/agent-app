@@ -12,6 +12,6 @@ for q in ["What is the capital of France?",
           "A train leaves at 14:20 and arrives at 17:05. How long is the trip?"]:
   print("\nQ:", q)
   begin=time.time()
-  answer=generate(qwen, tokenizer, format_chat(q), temperature=0)
+  answer=generate(qwen, tokenizer, format_chat(q, think="4B" in size), temperature=0)
   tokens=len(tokenizer.encode(answer).ids)
   print(f"[{tokens/(time.time()-begin):.0f} tokens per second]")

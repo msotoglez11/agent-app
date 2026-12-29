@@ -39,7 +39,7 @@ def agent_loop(model, tokenizer, messages, max_steps=5):
 
 def  chat_loop(model, tokenizer):
     system=("You are a helpful assistant. Reply in the same language the user writes in. "
-        "Always use the calculator for math, never work it out yourself. "
+        "Always use the calculator for math, never work it out yourself. Never say you used a tool unless you called it. Even for easy sums, call the calculator. "
         "Tools are only for math, files and commands. You can summarize, explain and write text yourself, without a tool. "
         "Once you have read a file, answer the user directly.")
     messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
@@ -56,5 +56,5 @@ def  chat_loop(model, tokenizer):
         print("-"*40)
 
 if __name__=="__main__":
-  qwen, tokenizer=load_qwen()
+  qwen, tokenizer=load_qwen("4B-8bit")
   chat_loop(qwen, tokenizer)
