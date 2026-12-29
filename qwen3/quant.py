@@ -19,8 +19,8 @@ class QuantLinear(nn.Module):
         self.scale.copy_(scale)
 
     def forward(self,x):
-        weight=(self.scale*self.small).to(x.dtype)
-        return nn.functional.linear(x,weight)
+        out=nn.functional.linear(x, self.small.to(x.dtype))
+        return (out*self.scale.squeeze(1)).to(x.dtype)
 
 if __name__=="__main__":
     normal=nn.Linear(1024, 3072, bias=False)

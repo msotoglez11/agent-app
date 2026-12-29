@@ -1,8 +1,9 @@
 import torch 
 import torch.nn as nn
 from huggingface_hub import hf_hub_download
-from safetensors.torch import load_file
+from safetensors import safe_open
 from tokenizers import Tokenizer
+from qwen3.quant import QuantLinear
 
 
 END_TOKEN=151645
@@ -25,9 +26,18 @@ MODELS={
   "0.6B": ("Qwen/Qwen3-0.6B", ["model.safetensors"], QWEN3_CONFIG),
   "1.7B": ("Qwen/Qwen3-1.7B",
            ["model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"],
-           QWEN3_17B_CONFIG)
+           QWEN3_17B_CONFIG),
+  "1.7B-8bit":("Qwen/Qwen3-1.7B",
+            ["model-00001-of-00002.safetensors", "model-00002-of-00002.safetensors"],
+            {**QWEN3_17B_CONFIG, "quant": True})
 }
 #----- The parts -------
+
+def linear(cfg, d_in, d_out):
+  if cfg.get("quant"):
+    return QuantLinear(d_in, d_out)
+  return nn.Linear(d_in, d_out, bias=False) 
+
 class RMSNorm(nn.Module):
   def __init__(self,emb_dim, eps=1e-6):
     super().__init__()
@@ -43,9 +53,9 @@ class FeedForward(nn.Module):
   def __init__(self,cfg):
     super().__init__()
 
-    self.fc1=nn.Linear(cfg["emb_dim"], cfg["hidden_dim"], bias=False)
-    self.fc2=nn.Linear(cfg["emb_dim"], cfg["hidden_dim"], bias=False)
-    self.fc3=nn.Linear(cfg["hidden_dim"], cfg["emb_dim"], bias=False)
+    self.fc1=linear(cfg, cfg["emb_dim"], cfg["hidden_dim"])
+    self.fc2=linear(cfg, cfg["emb_dim"], cfg["hidden_dim"])
+    self.fc3=linear(cfg, cfg["hidden_dim"], cfg["emb_dim"])
 
   def forward(self,x):
     gate=nn.functional.silu(self.fc1(x))
@@ -85,11 +95,11 @@ class GroupedQueryAttention(nn.Module):
     self.head_dim=cfg["head_dim"]
     self.group_size=self.n_heads//self.n_kv_groups
 
-    self.W_query=nn.Linear(cfg["emb_dim"], self.n_heads*self.head_dim, bias=False)
-    self.W_key=nn.Linear(cfg["emb_dim"], self.n_kv_groups*self.head_dim, bias=False)
+    self.W_query=linear(cfg, cfg["emb_dim"], self.n_heads*self.head_dim)
+    self.W_key=linear(cfg,cfg["emb_dim"], self.n_kv_groups*self.head_dim)
 
-    self.W_value=nn.Linear(cfg["emb_dim"], self.n_kv_groups*self.head_dim, bias=False)
-    self.out_proj=nn.Linear(self.n_heads*self.head_dim, cfg["emb_dim"], bias=False)
+    self.W_value=linear(cfg, cfg["emb_dim"], self.n_kv_groups*self.head_dim)
+    self.out_proj=linear(cfg, self.n_heads*self.head_dim, cfg["emb_dim"])
 
     self.q_norm=RMSNorm(self.head_dim)
     self.k_norm=RMSNorm(self.head_dim)
@@ -180,7 +190,7 @@ class Qwen3Model(nn.Module):
 
 #-----Load the weights-----
 
-def load_qwen3_weights(model, theirs):
+def weight_names(model):
   names={"tok_emb.weight": "model.embed_tokens.weight",
          "out_head.weight": "model.embed_tokens.weight",
          "final_norm.scale":"model.norm.weight" }
@@ -199,17 +209,33 @@ def load_qwen3_weights(model, theirs):
     names[mine+"norm1.scale"]=qwen+"input_layernorm.weight"
     names[mine+"norm2.scale"]=qwen+"post_attention_layernorm.weight"
 
-  return model.load_state_dict({mine: theirs[qwen] for mine, qwen in names.items()})
+  return names
+
+def load_weights(model,paths):
+  wanted={}
+  for mine, theirs in weight_names(model).items():
+    wanted.setdefault(theirs, []).append(mine)
+  
+  for path in paths:
+    with safe_open(path,framework="pt") as f:
+      for theirs in f.keys():
+        for mine in wanted.pop(theirs, []):
+          layer_name, part=mine.rsplit(".",1)
+          layer=model.get_submodule(layer_name)
+          if isinstance(layer,QuantLinear):
+            layer.load(f.get_tensor(theirs).to(layer.scale.device))
+          else:
+            getattr(layer,part).data.copy_(f.get_tensor(theirs))
+  if wanted:
+    raise ValueError(f"weights  not found: {list(wanted)[:3]}")
 
 def load_qwen(size="1.7B", device=None):
   """Build the model, load Qwen's weights, and return the model and its tokenizer"""
   repo, files, cfg=MODELS[size]
   if device is None:
     device="cuda" if torch.cuda.is_available() else "cpu"
-
-  weights={}
-  for file in files:
-    weights.update(load_file(hf_hub_download(repo, file)))
+  
+  paths=[hf_hub_download(repo, file) for file in files]
   tokenizer=Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json")).compile()
 
   torch.set_default_dtype(torch.bfloat16)
@@ -217,7 +243,7 @@ def load_qwen(size="1.7B", device=None):
     model=Qwen3Model(cfg)
   torch.set_default_dtype(torch.float32)
 
-  load_qwen3_weights(model, weights)
+  load_weights(model, paths)
   model=model.to(device)
   model.eval()
 
