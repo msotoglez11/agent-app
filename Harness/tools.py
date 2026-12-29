@@ -71,11 +71,27 @@ def bash(command):
   output=(done.stdout+done.stderr).strip()
   return output[:MAX_CHARS] or "(no output)"
 
+TODO=[]
+MARKS={"pending":"[ ]", "in_progress":"[>]","done":"[x]" }
+
+def todo_write(tasks):
+  doing=0
+  for t in tasks:
+    if t.get("status") not in MARKS:
+      return "Error: status  must be pending, in_progress or done."
+    if t["status"]=="in_progress":
+      doing+=1
+  if doing>1:
+    return "Error: only one task can be in_progress"
+    
+  TODO.clear()
+  TODO.extend(tasks)
+  return "\n".join(f"{MARKS[t['status']]} {t.get('task', '')}" for t in TODO)
 
 
 
 
-FUNCTIONS={"calculator": calculator, "read_file":read_file,"write_file":write_file, "bash": bash,}
+FUNCTIONS={"calculator": calculator, "read_file":read_file,"write_file":write_file, "bash": bash,"todo_write":todo_write}
 NEEDS_APPROVAL={"bash", "write_file"}
 
 def approved(call):
@@ -187,7 +203,31 @@ TOOLS=[{
     }
   }
 
+}, {
+  "type": "function",
+  "function": {
+    "name": "todo_write",
+    "description": "Save your to-do list. Use it first when a job has 3 or more steps, and again each time you finish a step. Always send the whole list.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "task": {"type": "string", "description": "For example: Read soccer.txt"},
+              "status": {"type": "string", "enum": ["pending", "in_progress", "done"]}
+            },
+            "required": ["task", "status"]
+          }
+        }
+      },
+      "required": ["tasks"]
+    }
+  }
 }]
+
 
 def format_tools(tools):
   lines="\n".join(json.dumps(tool) for tool in tools)
@@ -202,3 +242,5 @@ def format_tools(tools):
     '{"name": <function-name>, "arguments": <args-json-object>}\n'
     "</tool_call>"
   )
+
+

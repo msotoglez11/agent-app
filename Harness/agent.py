@@ -2,7 +2,7 @@ from qwen3.model import load_qwen, generate, format_messages, TOOL_CALL_TOKEN
 
 from Harness.tools import TOOLS, format_tools, find_tool_calls, run_tool, clean
 
-def agent_loop(model, tokenizer, messages, max_steps=5):
+def agent_loop(model, tokenizer, messages, max_steps=15):
     first=len(messages)
     last_request=None
     stuck=False
@@ -40,7 +40,8 @@ def agent_loop(model, tokenizer, messages, max_steps=5):
 def  chat_loop(model, tokenizer):
     system=("You are a helpful assistant. Reply in the same language the user writes in. "
         "Always use the calculator for math, never work it out yourself. Never say you used a tool unless you called it. Even for easy sums, call the calculator. "
-        "Tools are only for math, files and commands. You can summarize, explain and write text yourself, without a tool. "
+        "Tools are only for math, files, commands and your to-do-list. You can summarize, explain and write text yourself, without a tool. "
+        "For a job with three or more steps, write a to-do list first and update it after each step. "
         "Read each file once. Do every step the user asked for, then answer.")
     messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
 
