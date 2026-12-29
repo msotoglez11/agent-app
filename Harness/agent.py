@@ -41,7 +41,7 @@ def  chat_loop(model, tokenizer):
     system=("You are a helpful assistant. Reply in the same language the user writes in. "
         "Always use the calculator for math, never work it out yourself. Never say you used a tool unless you called it. Even for easy sums, call the calculator. "
         "Tools are only for math, files and commands. You can summarize, explain and write text yourself, without a tool. "
-        "Once you have read a file, answer the user directly.")
+        "Read each file once. Do every step the user asked for, then answer.")
     messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
 
     print("Ask something, or 'quit' to stop.")
