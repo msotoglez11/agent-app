@@ -1,6 +1,7 @@
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from threading import Lock 
 from pathlib import Path 
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -12,6 +13,21 @@ app=FastAPI()
 qwen, tokenizer=load_qwen("4B-8bit")
 messages=new_chat()
 work=Lock()
+
+# only two addresses page can have 
+ALLOWED={"http://127.0.0.1:8000", "http://localhost:8000"}
+
+#refuses requests that use any other name for this server
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+#runs before every request
+@app.middleware("http")
+async def guard(request, call_next):
+    origin=request.headers.get("origin")
+    if origin is not None and origin not in ALLOWED:
+        return JSONResponse({"detail": "not allowed"}, status_code=403)
+    return await call_next(request)
+
 
 Page=Path(__file__).parent/"page"
 app.mount("/page", StaticFiles(directory=Page))
