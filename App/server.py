@@ -1,7 +1,8 @@
+from threading import Lock 
 from pathlib import Path 
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from Harness.agent import agent_loop, new_chat 
@@ -10,6 +11,7 @@ from qwen3.model import load_qwen
 app=FastAPI()
 qwen, tokenizer=load_qwen("4B-8bit")
 messages=new_chat()
+work=Lock()
 
 Page=Path(__file__).parent/"page"
 app.mount("/page", StaticFiles(directory=Page))
@@ -22,9 +24,17 @@ class Question(BaseModel):
 
 @app.post("/chat")
 def chat(question: Question):
-    messages.append({"role":"user", "content":question.text})
-    agent_loop(qwen, tokenizer,messages)
-    return {"answer": messages[-1]["content"]}
+    #try to take the key, without waiting for it
+    if not work.acquire(blocking=False):
+        raise HTTPException(409, "busy")
+    try:
+
+        messages.append({"role":"user", "content":question.text})
+        agent_loop(qwen, tokenizer,messages)
+        return {"answer": messages[-1]["content"]}
+    finally:
+        work.release()
+
 
 #gives the page the chat so far
 @app.get("/history")
@@ -44,5 +54,11 @@ def history():
 
 @app.post("/new")
 def new():
-    messages[:]=new_chat()
-    return {"ok": True}
+    if not work.acquire(blocking=False):
+        raise HTTPException(409, "busy")
+    try:
+
+        messages[:]=new_chat()
+        return {"ok": True}
+    finally:
+        work.release()

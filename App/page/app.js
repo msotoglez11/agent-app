@@ -32,6 +32,7 @@ form.addEventListener("submit", async(event)=> {
             body: JSON.stringify({text:question})
 
         });
+        if (reply.status==409) throw new Error("the agent is busy, try again in a moment. ");
         if (!reply.ok) throw new Error("status: "+reply.status);
         const data=await reply.json()
         answer.textContent=data.answer;
@@ -58,6 +59,7 @@ const newButton= document.getElementById("new")
 newButton.addEventListener("click", async()=> {
     if(button.disabled) return;
     if (!confirm("Delete this chat?")) return;
-    await fetch("/new", {method: "POST"});
+    const reply= await fetch("/new", {method: "POST"});
+    if (!reply.ok) return alert("The agent is busy");
     chat.replaceChildren();
 });
