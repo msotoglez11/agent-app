@@ -1,0 +1,97 @@
+GOAL: To build a browser app for the agent
+
+System overview
+
+Agent-> thinks and uses tools. Runs on ubuntu, on the gpu. Python
+Server-> Waits for messages, passes to agent. Agent respoonds and server sends back what happens. Python
+Page-> Shows the chat, the tool calls and the buttons. HTML, CSS, JavaScript
+
+REQUIREMENTS
+
+1. Send a message and get/see a response
+2. Words appear whilst they are written (not urgent)
+3. Tool calls and results are visible 
+4. Allow or Deny for write_file and bash 
+5. To-do list updates live 
+6. A button for a new chat 
+7. The terminal version keeps working
+
+LATER
+1. Saved chats?
+2. Choose different model on the Page
+3. Upload a file (agent/model part)
+4. Stop button in the middle of an answer
+
+Server design 
+- Python program that stays running and holds one model and one chat. Does 2 things 
+at the same time: agent works on its own thread, and the server keeps listening, so Deny/Allow gets through
+
+1. Listener -> Opens port on laptop. Reads requests, sends responses. 
+2. Guard -> Refuses requests that don't come from the app's own page 
+3. Router  -> Matches each address to the function that handles it 
+4. Data check -> Refuses a request with empty, missing or too much text 
+5. Chat memory -> Holds the list of messages. Starts off with the system prompt
+6. Work lock -> Lets one message run at a time
+7. Agent thread -> Runs the agent loop for one message, then ends 
+8. Event queue -> Carries events from the agent to the page, in order
+9. Approval desk -> Stores the open question and wakes the agent when you answer. 
+
+Server states
+1. Loading -> Ready :model to the GPU 
+2. Ready: waits for user
+3. Ready -> Working : message arrives
+4. Working -> Ready : Answer done, or error
+5. Working: agent is running 
+6. Working -> Waiting: needs approval 
+7. Waiting -> Working: approval click, 5 min timeout
+8. Waiting: for approve or deny 
+
+Message Handling
+- Listener receives request, guard checks where it comes from
+- Data check makes sure there is text, max=8,000 chars(limit read_file has right now)
+- Server takes the work lock. 
+- Text is added to chat memory 
+- Agent thread starts, response to the page stays open
+- Agent puts events in the queue, and server sends each one straight away 
+- The agent finishes, sends last event and releases the lock. Same after an error, otherwise server stays busy
+forever
+
+Approval/Deny handling
+- Agent wants to use a tool with permission requests. (write_file, bash). Creates a question with its own number and 
+sends as an event
+- Agent thread stops and waits, max_wait_time=5 mins
+- Approve or Deny, page sends the number and choice as new request.
+- approval desk checks the number matches the open question. Stores choice and wakes up the agent
+- On Allow, tools run
+
+Something goes wrong
+1. GPU runs out of memory -> error event is sent, clears unused GPU memory, suggest new chat?
+2. A tool fails -> Agent already gets the error as a tool result
+3. Agent code crashes -> error event is sent, releases the lock, writes the details in the terminal
+4. page is closed during an answer -> agent finishes, answer is in the caht when opened again
+5. Page is closed during an approval -> question ends as Deny after 5 minutes
+
+Page -> Server interface
+Addresses
+- / -> GET -> page sends nothing -> Server returns the page itself 
+-  /history -> GET -> page sends nothing -> server returns the messages of the current chat
+- /chat -> POST -> page sends your text -> server returns the whole answer, from a stream of events
+- /approve -> POST -> page sends question's number, and yes or no -> server returns a confirmation
+- /new -> POST  -> page sends nothing -> server returns a confirmation, a new chat
+
+Events
+/chat sends these whilst agent works 
+- word -> a piece of text -> page adds it to current answer 
+- tool_call -> tool name and input -> shows a new tool card
+- tool_result -> the result -> Completes the tool card
+- approval -> number, tool name and input -> Shows Allow or Deny 
+- todo -> the whole to-do list -> Redraws the list 
+-  error -> A readable message -> Shows error in red
+-  done -> Nothing -> Lets user type on page again
+
+
+Libraries 
+uvicorn -> Opens port, reads raw text, writes response
+FastAPI -> Picks which function runs for which path 
+Pydantic(FastAPI) -> Checks the data has the right shape
+
