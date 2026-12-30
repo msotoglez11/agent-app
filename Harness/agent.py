@@ -1,6 +1,8 @@
 from qwen3.model import load_qwen, generate, format_messages, TOOL_CALL_TOKEN
-
 from Harness.tools import TOOLS, TODO, format_tools, find_tool_calls, run_tool, clean
+
+
+
 
 def agent_loop(model, tokenizer, messages, max_steps=15):
     first=len(messages)
@@ -49,13 +51,18 @@ def agent_loop(model, tokenizer, messages, max_steps=15):
         if m["role"]=="assistant":
             m["content"]=m["content"].split("</think>")[-1].strip()
 
-def  chat_loop(model, tokenizer):
+
+def new_chat():
     system=("You are a helpful assistant. Reply in the same language the user writes in. "
         "Always use the calculator for math, never work it out yourself. Never say you used a tool unless you called it. Even for easy sums, call the calculator. "
         "Tools are only for math, files, commands and your to-do-list. You can summarize, explain and write text yourself, without a tool. "
         "For a job with three or more steps, write a to-do list first and update it after each step. "
         "Read each file once. Do every step the user asked for, then answer.")
-    messages=[{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
+    return [{"role":"system", "content":system+"\n\n"+format_tools(TOOLS)}]
+    
+
+def  chat_loop(model, tokenizer):
+    messages=new_chat()
 
     print("Ask something, or 'quit' to stop.")
 
