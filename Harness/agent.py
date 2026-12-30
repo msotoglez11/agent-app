@@ -1,11 +1,13 @@
 from qwen3.model import load_qwen, generate, format_messages, TOOL_CALL_TOKEN
 
-from Harness.tools import TOOLS, format_tools, find_tool_calls, run_tool, clean
+from Harness.tools import TOOLS, TODO, format_tools, find_tool_calls, run_tool, clean
 
 def agent_loop(model, tokenizer, messages, max_steps=15):
     first=len(messages)
     last_request=None
     stuck=False
+    TODO.clear()
+    rounds=0
     for step in range(max_steps):
         print("Qwen3: ", end="")
         answer=generate(model, tokenizer, format_messages(messages, think=True), max_new_tokens=3000, blocked=TOOL_CALL_TOKEN if stuck else None)
@@ -27,6 +29,16 @@ def agent_loop(model, tokenizer, messages, max_steps=15):
             last_request=request
             print(f"[tool] {request} -> {result[:200]}")
             results+=f"<tool_response>\n{clean(result)}\n</tool_response>\n"
+        
+        rounds+=1
+        if any('"name:": "todo_write"' in request for request in tool_calls):
+            rounds=0
+        unfinished=any(t["status"]!="done" for t in TODO)
+
+        if unfinished and rounds>=2:
+            results+="Reminder: your to-do list is out of date. Call todo_write now with the whole list."
+            rounds=0
+            print("[reminder sent]")
         
         messages.append({"role":"user", "content":results.strip()})
 
