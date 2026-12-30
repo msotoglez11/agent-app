@@ -42,3 +42,22 @@ form.addEventListener("submit", async(event)=> {
     }
     button.disabled=false; //ready for next message
 })
+
+//ask server forr the chat and draw it
+async function loadHistory(){
+    const reply=await fetch("/history");
+    const lines=await reply.json();
+    chat.replaceChildren();
+
+    for (const line of lines) show (line.who, line.text);
+}
+loadHistory();//runs once when page opens
+
+//runs every time new chat is cliked
+const newButton= document.getElementById("new")
+newButton.addEventListener("click", async()=> {
+    if(button.disabled) return;
+    if (!confirm("Delete this chat?")) return;
+    await fetch("/new", {method: "POST"});
+    chat.replaceChildren();
+});

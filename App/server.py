@@ -26,3 +26,23 @@ def chat(question: Question):
     agent_loop(qwen, tokenizer,messages)
     return {"answer": messages[-1]["content"]}
 
+#gives the page the chat so far
+@app.get("/history")
+def history():
+    shown=[] # only what user should see
+    for m in messages:
+        text=m["content"]
+        # skip system prompt
+        if m["role"]=="system" or "<tool_call>" in text or text.startswith("<tool_response>"):
+            continue
+        #"user"  becomes "you", everything else is agent
+
+        shown.append({"who": "you" if m["role"]=="user" else "agent", "text": text})
+    return shown #fastapi turns list into json
+
+#Start new empty chat
+
+@app.post("/new")
+def new():
+    messages[:]=new_chat()
+    return {"ok": True}
