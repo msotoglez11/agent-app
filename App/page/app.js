@@ -9,6 +9,9 @@ function show(who, words){
     line.className=who;//label
     line.textContent=words;//plain text only 
     chat.append(line);//put on page
+
+    chat.scrollTop=chat.scrollHeight; //scroll down to newest message
+
     return line;
 
 }
@@ -62,4 +65,13 @@ newButton.addEventListener("click", async()=> {
     const reply= await fetch("/new", {method: "POST"});
     if (!reply.ok) return alert("The agent is busy");
     chat.replaceChildren();
+});
+
+
+text.addEventListener("keydown", (event)=>{
+    if (event.key==="Enter" && !event.shiftKey){
+        event.preventDefault();
+        if (!button.disabled) form.requestSubmit();
+    }
+
 });
